@@ -1,6 +1,7 @@
-import {createRouter, createWebHashHistory, RouterRecordRaw } from "vue-router";
-import App from "./App.vue";
+import { createRouter, createWebHashHistory, type RouteRecordRaw } from "vue-router";
 
+// The app has a single screen (App.vue is the root component); the route only
+// carries the view state in the URL, so the matched route renders nothing.
 const routes: Array<RouteRecordRaw> = [
     {
         path: '/',
@@ -9,11 +10,11 @@ const routes: Array<RouteRecordRaw> = [
     {
         path: '/:view/:aggregation/:selection',
         name: 'SBOM Catalog',
-        component: App
+        component: { render: () => null }
     }
 ]
 
-const router = createRouter ({
+const router = createRouter({
     history: createWebHashHistory(),
     routes
 })

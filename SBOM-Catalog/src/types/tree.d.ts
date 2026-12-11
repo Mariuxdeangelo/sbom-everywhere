@@ -1,5 +1,5 @@
 export interface Tree {
-    name: String
-    value: Number
+    name: string
+    value: number
     children: Tree[]
 }

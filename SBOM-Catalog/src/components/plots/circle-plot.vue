@@ -2,7 +2,11 @@
 
 import {onMounted, watch} from "vue";
 import * as d3 from 'd3';
+// Side-effect import: adds selection.transition(). d3 is marked side-effect free, so bundlers
+// may otherwise drop this patch and zooming fails with "transition is not a function".
+import 'd3-transition';
 import { useMainStore } from "../../stores/mainStore";
+import { resolveLogoUrl } from "../../global/logos";
 
 const store = useMainStore();
 
@@ -10,38 +14,19 @@ onMounted(() => {
     generateTreeObject()
 })
 
+// The store replaces the tree on every change, so a plain (non-deep) watch sees every update.
 watch(() => store.filteredTreeData, () => {
   generateTreeObject()
-}, { deep: true })
-
-function loadLogoImage(pattern, d, imageSize) {
-  // Create an image element and handle both fallback and primary images
-  const image = pattern.append("image")
-      .attr("width", imageSize)
-      .attr("height", imageSize)
-      .attr("x", 0)
-      .attr("y", 0);
-
-  // Create a new Image object to test if the PNG exists
-  const testImage = new Image();
-  testImage.onerror = function() {
-    // If PNG fails, load the SVG fallback
-    image.attr("href", `logos/${d.data.name.charAt(0).toLowerCase()}-solid.svg`);
-  };
-  testImage.onload = function() {
-    // If PNG loads successfully, use it
-    image.attr("href", `logos/${d.data.name}.png`);
-  };
-  // Start loading the PNG
-  testImage.src = `logos/${d.data.name}.png`;
-}
+})
 
 function generateTreeObject() {
   // Specify the chart's dimensions.
   const rect = document.getElementById('workbench').getBoundingClientRect()
   const width = rect.width;
   const height = rect.height;
-  const data = JSON.parse(JSON.stringify(store.filteredTreeData))
+  // A plain object from the store; d3.hierarchy only reads it, so it doesn't need to be copied.
+  const data = store.filteredTreeData
+  if (!data) return
 
   // Make sure the plot is empty.
   d3.select("#plot").selectAll("*").remove();
@@ -62,6 +47,9 @@ function generateTreeObject() {
 
   const root = pack(data);
 
+  // Nothing to draw (e.g. all filters disabled); an empty pack has radius 0 and would break the zoom maths.
+  if (!root.children) return;
+
   // Create the SVG container.
   const svg = d3.select("#plot")
       .attr("viewBox", `-${width / 2} -${height / 2} ${width} ${height}`)
@@ -69,33 +57,43 @@ function generateTreeObject() {
       .attr("height", height)
       .attr("style", `max-width: 100%; height: auto; display: block; margin: 0 -14px; background: transparent; cursor: pointer;`);
 
-  // Define the pattern and image for each node
-const defs = svg.append("defs");
-root.descendants().forEach((d) => {
-  const pattern = defs.append("pattern")
-      .attr("id", "pattern" + d.data.name) // use the node's name to create a unique id
-      .attr("x", "0")
-      .attr("y", "0")
-      .attr("height", "1")
-      .attr("width", "1");
+  // One logo pattern per distinct leaf name, created once. In Normalize mode the same tool is a
+  // leaf in many branches, and all of those circles share its pattern. The pattern is sized
+  // relative to the circle it fills (objectBoundingBox), so it scales with zooming and never has
+  // to be recreated. Ids are index based because names may contain spaces or symbols (e.g. "C++")
+  // that are not valid in url(#...) references.
+  const leafNames = [...new Set(root.leaves().filter(d => d !== root).map(d => d.data.name))];
+  const patternId = new Map(leafNames.map((name, i) => [name, `logo-pattern-${i}`]));
 
-    // Add a circle as the background.
-    pattern.append("circle")
-        .attr("cx", d.r) // center the circle
-        .attr("cy", d.r) // center the circle
-        .attr("r", d.r) // make the radius half the size of the pattern
-        .attr("fill", "white"); // set the fill color to white
+  const patterns = svg.append("defs")
+      .selectAll("pattern")
+      .data(leafNames)
+      .join("pattern")
+      .attr("id", name => patternId.get(name))
+      .attr("patternContentUnits", "objectBoundingBox")
+      .attr("width", 1)
+      .attr("height", 1);
 
-    const imageSize = d.r * 2;
-    loadLogoImage(pattern, d, imageSize);
-  });
+  patterns.append("circle")
+      .attr("cx", 0.5)
+      .attr("cy", 0.5)
+      .attr("r", 0.5)
+      .attr("fill", "white");
+
+  patterns.append("image")
+      .attr("width", 1)
+      .attr("height", 1)
+      .each(function (name) {
+        const image = d3.select(this);
+        resolveLogoUrl(name).then(url => image.attr("href", url));
+      });
 
   // Append the nodes.
   const node = svg.append("g")
     .selectAll("circle")
     .data(root.descendants().slice(1))
     .join("circle")
-    .attr("fill", (d) => d.children ? color(d.depth) : "white") // use the corresponding pattern
+    .attr("fill", d => d.children ? color(d.depth) : `url(#${patternId.get(d.data.name)})`)
     // .attr("pointer-events", d => {selected.value = d.data.name})
     .on("mouseover", function() { d3.select(this).attr("stroke", "#000"); })
     .on("mouseout", function() { d3.select(this).attr("stroke", null); })
@@ -123,7 +121,8 @@ root.descendants().forEach((d) => {
       .style("fill-opacity", d => d.parent === root ? 1 : 0)
       .style("display", d => d.parent === root ? "inline" : "none")
       .text(d => d.data.name)
-      .style("font-size", d => (30 - (d.data.name.length ^ 1.5)) + "px"); // Making the font size dynamic so longer labels have a smaller font, so they fit better.
+      // Longer labels get a smaller font so they fit better.
+      .style("font-size", d => Math.max(12, 30 - d.data.name.length) + "px");
 
 
   // Create the zoom behavior and zoom immediately in to the initial focus node.
@@ -141,29 +140,6 @@ root.descendants().forEach((d) => {
     label.attr("transform", d => `translate(${(d.x - v[0]) * k},${(d.y - v[1]) * k})`);
     node.attr("transform", d => `translate(${(d.x - v[0]) * k},${(d.y - v[1]) * k})`);
     node.attr("r", d => d.r * k);
-
-    // Create a new pattern for each zoom level.
-    root.descendants().forEach((d) => {
-      const pattern = defs.append("pattern")
-          .attr("id", "pattern" + d.data.name + k) // use the node's name and the zoom level to create a unique id
-          .attr("x", "0")
-          .attr("y", "0")
-          .attr("height", "1")
-          .attr("width", "1");
-
-      // Add a circle as the background.
-      pattern.append("circle")
-          .attr("cx", d.r * k) // center the circle
-          .attr("cy", d.r * k) // center the circle
-          .attr("r", d.r * k) // make the radius half the size of the pattern
-          .attr("fill", "white"); // set the fill color to white
-
-      const imageSize = d.r * 2 * k;
-      loadLogoImage(pattern, d, imageSize);
-    });
-
-    // Update the fill attribute of the circles to use the new pattern.
-    node.attr("fill", (d) => d.children ? color(d.depth) : "url(#pattern" + d.data.name + k + ")"); // use the corresponding pattern
   }
 
   function zoom(event, d) {
@@ -171,7 +147,7 @@ root.descendants().forEach((d) => {
 
     const transition = svg.transition()
         .duration(event.altKey ? 7500 : 750)
-        .tween("zoom", d => {
+        .tween("zoom", () => {
           const i = d3.interpolateZoom(view, [focus.x, focus.y, focus.r * 3]);
           return t => zoomTo(i(t));
         });

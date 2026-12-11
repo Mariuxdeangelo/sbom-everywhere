@@ -1,16 +1,11 @@
 <script lang="ts" setup>
-import {onBeforeMount, reactive, Ref, ref, watch} from "vue";
-import axios from "axios";
-import {load} from "js-yaml";
+import {onBeforeMount} from "vue";
 import draggable from 'vuedraggable'
-import {aggregateList, deepClone, generateTreeObject, normaliseList} from "./global/global.ts";
 import TreePlot from "./components/plots/tree-plot.vue";
 import ListPlot from "./components/plots/list-plot.vue";
 import CirclePlot from "./components/plots/circle-plot.vue";
 import DetailEnumeration from "./components/detail-enumeration.vue";
-import type {Tool} from "./types/tool";
-import type {Filter} from "./types/filter";
-import {AggregationModes, ViewMode} from "./types/view.d.ts";
+import {AggregationModes, ViewMode} from "./types/view";
 import {useMainStore} from './stores/mainStore'
 
 const store = useMainStore()
@@ -21,18 +16,11 @@ onBeforeMount(() => {
 
 function onViewChange(view: ViewMode) {
   store.activeViewMode = view
-
 }
 
 function onAggregationModeChange(mode: AggregationModes) {
   store.activeAggregationMode = mode
 }
-
-const updateFilters = (event: any) => {
-  const movedItem = store.filters.splice(event.oldIndex, 1)[0];
-  store.filters.splice(event.newIndex, 0, movedItem);
-};
-
 </script>
 
 <template>
@@ -40,32 +28,35 @@ const updateFilters = (event: any) => {
     <div class="flex-column flex col-2 surface-50 full-vue-heigth shadow-right scrollable-div">
 
       <div class="mb-2 w-full">
-        <PButtonGroup>
-          <PButton label="Circle" rounded 
+        <PButtonGroup class="flex w-full">
+          <PButton
+label="Circle" rounded 
             :outlined="store.activeViewMode !== ViewMode.Circle" 
-            :severity="store.activeViewMode === ViewMode.Circle ? '' : 'secondary'" 
+            :severity="store.activeViewMode === ViewMode.Circle ? undefined : 'secondary'" 
             class="w-4" 
             @click="onViewChange(ViewMode.Circle)"/>
-          <PButton label="Tree" rounded 
+          <PButton
+label="Tree" rounded 
             :outlined="store.activeViewMode !== ViewMode.Tree" 
-            :severity="store.activeViewMode === ViewMode.Tree ? '' : 'secondary'" 
+            :severity="store.activeViewMode === ViewMode.Tree ? undefined : 'secondary'" 
             class="w-4" 
             @click="onViewChange(ViewMode.Tree)"/>
-          <PButton label="List" rounded 
+          <PButton
+label="List" rounded 
             :outlined="store.activeViewMode !== ViewMode.List" 
-            :severity="store.activeViewMode === ViewMode.List ? '' : 'secondary'" 
+            :severity="store.activeViewMode === ViewMode.List ? undefined : 'secondary'" 
             class="w-4" 
             @click="onViewChange(ViewMode.List)"/>
         </PButtonGroup>
         </div>
 
-      <PButtonGroup>
+      <PButtonGroup class="flex w-full">
         <PButton
             v-tooltip="{ value: 'This mode displays each entry in its original form, without any grouping. This means that an entry can appear multiple times if it belongs to multiple categories. This is useful when you want to see all instances of an entry, regardless of its category.', showDelay: 750, hideDelay: 300 }" 
             label="Normalize" 
             rounded
             :outlined="store.activeAggregationMode !== AggregationModes.Normalize"
-            :severity="store.activeAggregationMode === AggregationModes.Normalize ? '' : 'secondary'" 
+            :severity="store.activeAggregationMode === AggregationModes.Normalize ? undefined : 'secondary'" 
             class="w-6"
             @click="onAggregationModeChange(AggregationModes.Normalize)"/>
         <PButton
@@ -73,20 +64,20 @@ const updateFilters = (event: any) => {
             label="Aggregate" 
             rounded
             :outlined="store.activeAggregationMode !== AggregationModes.Aggregate"
-            :severity="store.activeAggregationMode === AggregationModes.Aggregate ? '' : 'secondary'" 
+            :severity="store.activeAggregationMode === AggregationModes.Aggregate ? undefined : 'secondary'" 
             class="w-6"
             @click="onAggregationModeChange(AggregationModes.Aggregate)"/>
       </PButtonGroup>
 
       <PDivider/>
 
-      <draggable v-model="store.filters" item-key="name" @end="updateFilters">
+      <draggable v-model="store.filters" item-key="name">
         <template #item="{element}">
           <div class='flex p-2 mb-2 justify-content-between not-draggable card w-full surface-200 cursor-move'>
             <h2 class="card-title">{{ element.name }}</h2>
             <div class="flex align-items-center">
               <PButton v-tooltip="{ value: element.description, showDelay: 300, hideDelay: 300 }" text rounded icon="pi pi-question-circle" severity="secondary"/>
-              <PInputSwitch v-model="element.enabled" @change="store.recalculateAllData"/>
+              <PToggleSwitch v-model="element.enabled"/>
             </div>
           </div>
         </template>

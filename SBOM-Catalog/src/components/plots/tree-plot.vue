@@ -14,9 +14,10 @@ onMounted(() => {
     generateTreeObject()
 })
 
+// The store replaces the tree on every change, so a plain (non-deep) watch sees every update.
 watch(() => store.filteredTreeData, () => {
   generateTreeObject()
-}, { deep: true })
+})
 
 function onViewChange(view) {
   activeView.value = view
@@ -24,6 +25,7 @@ function onViewChange(view) {
 }
 
 function generateTreeObject() {
+  if (!store.filteredTreeData) return
   if (activeView.value === 0) {
     generateTreeObjectRound()
   } else {
@@ -52,7 +54,8 @@ function generateTreeObjectRound() {
       .separation((a, b) => (a.parent == b.parent ? 1 : 2) / a.depth);
 
   // Sort the tree and apply the layout.
-  const root = tree(d3.hierarchy(JSON.parse(JSON.stringify(store.filteredTreeData)))
+  // A plain object from the store; d3.hierarchy only reads it, so it doesn't need to be copied.
+  const root = tree(d3.hierarchy(store.filteredTreeData)
       .sort((a, b) => d3.ascending(a.data.name, b.data.name)));
 
   // Creates the SVG container.
@@ -88,20 +91,6 @@ function generateTreeObjectRound() {
         store.activeSelection = d.data.name 
       });
 
-  // Append images.
-  // svg.append("g")
-  //     .selectAll()
-  //     .data(root.descendants())
-  //     .join("image")
-  //     .attr("xlink:href", d => "logos/" + d.data.name + ".png") // replace with your image URL
-  //     .attr("transform", d => `rotate(${d.x * 180 / Math.PI - 90}) translate(${d.y},-20)`)
-  //     .attr("width", 40) // set the width of the image
-  //     .attr("height", 40) // set the height of the image
-  //     .style("cursor", "pointer")
-  //     .on("click", (event, d) => {
-  //       selected.value = d.data
-  //     });
-
   // Append labels.
   svg.append("g")
       .attr("stroke-linejoin", "round")
@@ -131,7 +120,7 @@ function generateTreeObjectFlat() {
   const rect = document.getElementById('workbench').getBoundingClientRect()
   const width = rect.width;
 
-  const root = d3.hierarchy(JSON.parse(JSON.stringify(store.filteredTreeData)));
+  const root = d3.hierarchy(store.filteredTreeData);
   const dx = 20;
   const dy = width / (root.height + 1);
 
@@ -224,8 +213,8 @@ function generateTreeObjectFlat() {
 <template>
   <div class="overlay">
     <PButtonGroup>
-      <PButton label="Round" rounded :outlined="activeView !== 0" :severity="activeView === 0 ? '' : 'secondary'" @click="onViewChange(0)"/>
-      <PButton label="Flat" rounded :outlined="activeView !== 1" :severity="activeView === 1 ? '' : 'secondary'" @click="onViewChange(1)"/>
+      <PButton label="Round" rounded :outlined="activeView !== 0" :severity="activeView === 0 ? undefined : 'secondary'" @click="onViewChange(0)"/>
+      <PButton label="Flat" rounded :outlined="activeView !== 1" :severity="activeView === 1 ? undefined : 'secondary'" @click="onViewChange(1)"/>
     </PButtonGroup>
   </div>
 

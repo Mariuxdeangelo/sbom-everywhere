@@ -1,52 +1,68 @@
 import { defineStore } from 'pinia'
-import { ref, watch } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 import type { Tool } from '../types/tool'
 import type { Filter } from '../types/filter'
+import type { Tree } from '../types/tree'
 import axios from 'axios'
 import { load } from 'js-yaml'
-import { aggregateList, deepClone, generateTreeObject, normaliseList } from '../global/global'
-import { AggregationModes, ViewMode } from '../types/view.d.ts'
+import { generateTreeObject } from '../global/global'
+import { AggregationModes, ViewMode } from '../types/view'
 import { useRouter } from 'vue-router'
 
 export const useMainStore = defineStore('main', () => {
   const router = useRouter()
-  
+
   // State
-  const rawData = ref<Tool[]>([])
+  // The catalog data is only ever replaced, never changed in place, so it doesn't need deep reactivity.
+  const rawData = shallowRef<Tool[]>([])
+  // Deeply reactive: the sidebar reorders the filters (drag & drop) and toggles their `enabled` flag.
   const filters = ref<Filter[]>([])
-  const formattedData = ref<Tool[]>([])
-  const filteredTreeData = ref()
   const activeViewMode = ref<ViewMode>(ViewMode.Circle)
   const activeAggregationMode = ref<AggregationModes>(AggregationModes.Normalize)
   const activeSelection = ref<string>("HowTo")
-  const selectedObject = ref<Tool | null>(null)
+
+  // Derived from the data instead of being set by a watcher, so deep links to a tool
+  // (e.g. #/Circle/Normalize/Syft) resolve once the data has finished loading.
+  const selectedObject = computed<Tool | null>(() =>
+    rawData.value.find(x => x.Name === activeSelection.value) ?? null
+  )
+
+  // The plot tree is rebuilt whenever the data, the aggregation mode or the enabled filters
+  // (including their order) change. A computed value is not made deeply reactive, so the plots
+  // receive a plain object they can hand to D3 without cloning it. `undefined` until the data
+  // has loaded, so nothing is plotted (e.g. the aggregation mode is restored from the URL first).
+  const filteredTreeData = computed<Tree | undefined>(() => {
+    if (rawData.value.length === 0) return undefined
+    return generateTreeObject(filters.value, rawData.value, activeAggregationMode.value)
+  })
 
   // Actions
-  async function loadInitialData() {
-    // Wait for router to be ready
-    await router.isReady()
-    
+  function syncFromRoute() {
     const params = router.currentRoute.value.params
-    console.log('Router params:', params)
 
-    if (params.view) {
-      activeViewMode.value = ViewMode[params.view as keyof typeof ViewMode] || ViewMode.Circle
+    if (typeof params.view === 'string' && params.view in ViewMode) {
+      activeViewMode.value = ViewMode[params.view as keyof typeof ViewMode]
     }
-    
-    if (params.aggregation) {
-      activeAggregationMode.value = AggregationModes[params.aggregation as keyof typeof AggregationModes] || AggregationModes.Normalize
+
+    if (typeof params.aggregation === 'string' && params.aggregation in AggregationModes) {
+      activeAggregationMode.value = AggregationModes[params.aggregation as keyof typeof AggregationModes]
     }
-    
-    if (params.selection) {
-      activeSelection.value = params.selection as string
+
+    if (typeof params.selection === 'string' && params.selection) {
+      activeSelection.value = params.selection
     }
+  }
+
+  async function loadInitialData() {
+    await router.isReady()
+    syncFromRoute()
 
     try {
       const [filtersResponse, dataResponse] = await Promise.all([
         axios.get('filters.yaml'),
         axios.get('data.yaml')
       ])
-      
+
       filters.value = load(filtersResponse.data) as Filter[]
       rawData.value = load(dataResponse.data) as Tool[]
     } catch (error) {
@@ -54,77 +70,23 @@ export const useMainStore = defineStore('main', () => {
     }
   }
 
-  function updateFilters(event: { oldIndex: number; newIndex: number }) {
-    const movedItem = filters.value.splice(event.oldIndex, 1)[0]
-    filters.value.splice(event.newIndex, 0, movedItem)
-  }
-
-  function recalculateAllData() {
-    if (!activeAggregationMode.value || !rawData.value) return
-
-    if (activeAggregationMode.value === AggregationModes.Normalize) {
-      formattedData.value = normaliseList(deepClone(rawData.value))
-    } else if (activeAggregationMode.value === AggregationModes.Aggregate) {
-      formattedData.value = aggregateList(deepClone(rawData.value))
-    }
-
-    filteredTreeData.value = generateTreeObject(filters.value, formattedData.value)
-  }
-
-  // Set up watchers
-  watch([rawData, filters, activeAggregationMode], () => {
-    recalculateAllData()
-  })
-
-  // Watch route changes
-  watch(() => activeViewMode.value, (newValue) => {
+  // Keep the URL in sync with the UI state so views can be shared as links.
+  watch([activeViewMode, activeAggregationMode, activeSelection], ([view, aggregation, selection]) => {
     router.replace({
-      params: {
-        ...router.currentRoute.value.params,
-        view: newValue
-      }
+      params: { ...router.currentRoute.value.params, view, aggregation, selection }
     })
-  })
-
-  watch(() => activeAggregationMode.value, (newValue) => {
-    router.replace({
-      params: {
-        ...router.currentRoute.value.params,
-        aggregation: newValue
-      }
-    })
-  })
-
-  watch(() => activeSelection.value, (newValue) => {
-    router.replace({
-      params: {
-        ...router.currentRoute.value.params,
-        selection: newValue
-      }
-    })
-  })
-
-  watch(filters, () => {
-    recalculateAllData()
-  })
-
-  watch(() => activeSelection.value, (newVal) => {
-    selectedObject.value = rawData.value.find(x => x.Name === newVal) || null
   })
 
   return {
     // State
     rawData,
     filters,
-    formattedData,
     filteredTreeData,
     activeViewMode,
     activeAggregationMode,
     activeSelection,
     selectedObject,
     // Actions
-    loadInitialData,
-    updateFilters,
-    recalculateAllData
+    loadInitialData
   }
-}) 
+})

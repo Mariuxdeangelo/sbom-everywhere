@@ -20,11 +20,11 @@
     - Haskell
     - Haxe
     - Java
-    - JavaSkript
+    - JavaScript
     - Nix
     - Npm
     - Nuget
-    - Objective_C
+    - Objective-C
     - Ppkg
     - Pypi
     - Rpm
@@ -451,7 +451,7 @@
     - Consume
     - Generate
   Languages:
-    - Golang
+    - Go
   License: Apache-2.0
   Link: https://github.com/CycloneDX/cyclonedx-go
   Name: CycloneDX-go
@@ -484,7 +484,7 @@
 - Abilities:
     - Generate
   Languages:
-    - Golang
+    - Go
   License: Apache-2.0
   Link: https://github.com/CycloneDX/cyclonedx-gomod
   Name: CycloneDX-gomod
@@ -861,7 +861,7 @@
     - Ruby
     - Rust
     - Go
-    - Javascript
+    - JavaScript
     - Python
   License: GPL-3.0
   Link: https://github.com/hermetoproject/hermeto
@@ -1073,7 +1073,7 @@
     - Container
 - Abilities:
     - Generate
-  Languages:
+  Languages: []
   License: Apache-2.0
   Link: https://github.com/CycloneDX/cyclonedx-buildroot
   Name: CycloneDX-buildroot
@@ -2093,7 +2093,7 @@
 - Abilities:
     - Generate
   Languages:
-    - Objective_C
+    - Objective-C
     - Swift
   License: Apache-2.0
   Link: https://github.com/CycloneDX/cyclonedx-cocoapods
@@ -2466,7 +2466,7 @@
     - Dotnet
     - Elixir
     - Gem
-    - Golang
+    - Go
     - Hackage
     - Haxe
     - Maven
@@ -3318,7 +3318,7 @@
     - Dart
     - Deb
     - Gem
-    - Golang
+    - Go
     - Npm
     - Nuget
     - Pkg
@@ -3487,7 +3487,7 @@
     - Dotnet
     - Elixir
     - Gem
-    - Golang
+    - Go
     - Npm
     - Pypi
     - Rpm
@@ -3572,7 +3572,7 @@
     - Dotnet
     - Elixir
     - Gem
-    - Golang
+    - Go
     - Npm
     - Pypi
     - Rpm
@@ -4655,7 +4655,7 @@
 - Abilities:
     - Consume
   Languages:
-    - Golang
+    - Go
     - Pypi
   License: MPL-2.0
   Link: https://github.com/devops-kung-fu/bomber
@@ -4825,7 +4825,7 @@
 - Abilities:
     - Consume
   Languages:
-    - Golang
+    - Go
   License: No License
   Link: https://github.com/interlynk-io/sbomex
   Name: sbomex
@@ -5356,7 +5356,7 @@
     - Apk
     - Cran
     - Gem
-    - Golang
+    - Go
     - Npm
     - Yarn
     - Maven
@@ -5554,7 +5554,7 @@
     - Merge
     - Convert
   Languages:
-    - Golang
+    - Go
   License: MIT
   Link: https://github.com/fnxpt/cyclonedx-merge
   Name: CycloneDX-merge
@@ -5981,7 +5981,7 @@
     - Cargo
     - Composer
     - Gem
-    - Golang
+    - Go
     - Npm
     - Nuget
     - Osgi
@@ -6190,7 +6190,7 @@
   License: Apache-2.0
   Link: https://github.com/spdx/spdx-online-tools
   Name: spdx-online-tools
-  Publisher: spdx
+  Publisher: SPDX
   Source: AI-Generated
   Standards:
     - SPDX
@@ -6229,7 +6229,7 @@
   License: Apache-2.0
   Link: https://github.com/spdx/tools-python
   Name: tools-python
-  Publisher: spdx
+  Publisher: SPDX
   Source: AI-Generated
   Standards:
     - SPDX
@@ -6280,7 +6280,7 @@
   License: Apache-2.0
   Link: https://github.com/spdx/tools-java
   Name: tools-java
-  Publisher: spdx
+  Publisher: SPDX
   Source: AI-Generated
   Standards:
     - SPDX
@@ -6327,7 +6327,7 @@
   License: Apache-2.0
   Link: https://github.com/spdx/spdx-gradle-plugin
   Name: spdx-gradle-plugin
-  Publisher: spdx
+  Publisher: SPDX
   Source: AI-Generated
   Standards:
     - SPDX
@@ -6373,7 +6373,7 @@
   License: Apache-2.0
   Link: https://github.com/spdx/spdx-maven-plugin
   Name: spdx-maven-plugin
-  Publisher: spdx
+  Publisher: SPDX
   Source: AI-Generated
   Standards:
     - SPDX
@@ -6414,7 +6414,7 @@
     - Edit
   Languages:
     - Npm
-  License: GNU
+  License: GPL-2.0
   Link: https://github.com/scanoss/sbom-workbench
   Name: sbom-workbench
   Publisher: scanoss
@@ -6962,7 +6962,7 @@
     - Go
     - Haskell
     - Java
-    - Javascript
+    - JavaScript
     - Nim
     - "Objective-C"
     - Perl
@@ -6973,7 +6973,7 @@
     - Rust
     - Scala
     - Swift
-    - Typescript
+    - TypeScript
   License: Proprietary
   Link: https://fossa.com
   Name: FOSSA
@@ -7129,7 +7129,7 @@
     - Go
     - Haskell
     - Java
-    - Javascript
+    - JavaScript
     - Nim
     - "Objective-C"
     - Perl
@@ -7140,7 +7140,7 @@
     - Rust
     - Scala
     - Swift
-    - Typescript
+    - TypeScript
   License: Proprietary
   Link: https://rearmhq.com
   Name: ReARM

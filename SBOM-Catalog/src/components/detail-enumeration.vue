@@ -1,6 +1,7 @@
 <script lang="ts" setup>
 import { useMainStore } from "../stores/mainStore";
 import MarkdownParser from "./markdownParser.vue";
+import { logoUrl, onLogoError } from "../global/logos";
 
 const store = useMainStore();
 
@@ -29,12 +30,12 @@ const createGitHubIssue = () => {
     <h2 class="m-0">{{ store.activeSelection }}</h2>
     <div class="flex align-items-center">
       <img
-        :src="'logos/' + store.activeSelection + '.png'" 
-        style="display: none"
+        :key="store.activeSelection"
+        :src="logoUrl(store.activeSelection)"
         alt=""
         class="responsive-image p-1 block"
-        @error="(e) => e.target.src = `logos/${store.activeSelection[0].toLowerCase()}-solid.svg`"
-      />
+        @error="(e) => onLogoError(e, store.activeSelection)"
+      >
     </div>
   </div>
 
@@ -44,11 +45,12 @@ const createGitHubIssue = () => {
       <PButton
           icon="pi pi-github" outlined
           label="Suggest Fix"
-          class="p-button-sm p-button-rounded"
-          @click="createGitHubIssue"
+          size="small"
+          rounded
           severity="secondary"
+          @click="createGitHubIssue"
       />
-      <PChip class="p-1 m-1" v-tooltip="sourceTooltip(store.selectedObject.Source)">{{ store.selectedObject.Source }}</PChip>
+      <PChip v-tooltip="sourceTooltip(store.selectedObject.Source)" class="p-1 m-1" :label="store.selectedObject.Source" />
     </div>
     <PDivider class="mt-2"/>
     <table>
@@ -69,7 +71,7 @@ const createGitHubIssue = () => {
       <div v-if="Array.isArray(value)">
         <b>{{ key }}:</b>
         <div class="flex-container">
-          <PChip v-for="(item, index) in value" :key="index" class="p-1 m-1">{{ item }}</PChip>
+          <PChip v-for="(item, index) in value" :key="index" class="p-1 m-1" :label="item" />
         </div>
       </div>
     </div>

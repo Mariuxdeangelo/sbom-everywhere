@@ -1,3 +1,11 @@
+:root {
+    /* Light-only UI. Also required by the light-dark() polyfill Vite/LightningCSS applies to PrimeFlex 4 classes. */
+    color-scheme: light;
+    /* Previously provided by the PrimeVue 3 "lara" theme CSS */
+    font-family: "Inter Variable", sans-serif;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
+
 body {
     margin: 0
 }

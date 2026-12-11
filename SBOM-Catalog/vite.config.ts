@@ -5,6 +5,6 @@ import vue from '@vitejs/plugin-vue'
 export default defineConfig({
   assetsInclude: ['**/*.yaml'],
   base: '/catalog/',
-  // base: '/sbom-everywhere/catalog/',
   plugins: [vue()],
+  server: { host: true },
 })

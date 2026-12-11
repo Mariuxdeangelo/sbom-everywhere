@@ -2,162 +2,65 @@
 Mapping algorithm to get the raw data into the different Plots.
  */
 
-import {Filter} from "../types/filter";
-import {Tool} from "../types/tool";
-import {Tree} from "../types/tree";
+import type { Filter } from "../types/filter";
+import type { Tool } from "../types/tool";
+import type { Tree } from "../types/tree";
+import { AggregationModes } from "../types/view";
 
-export function generateTreeObject(filters: Filter[], tools: Tool[]): Tree {
-    console.log("Generating tree object")
-    const enabledFilters: Filter[] = filters.filter(filter => filter.enabled);
+/** Label used for tools that have no value for a list attribute (e.g. no Languages). */
+export const UNSPECIFIED = "Unspecified";
+
+/*
+Builds the plot tree: one level per enabled filter, in the order of the filters.
+
+At every level the tools are put into buckets in a single pass, one bucket per value of that
+level's attribute, and each bucket becomes a child node. How list attributes are bucketed
+depends on the aggregation mode:
+- Normalize: a tool goes into one bucket per value, so a tool with Abilities [Generate, Convert]
+  appears under both "Generate" and "Convert".
+- Aggregate: the values are combined into a single bucket (e.g. "Generate-Convert"), so each
+  tool appears exactly once per level.
+An empty list goes into the "Unspecified" bucket; tools without the attribute at all are left out.
+Children keep the order in which their value first occurs in the data.
+ */
+export function generateTreeObject(filters: Filter[], tools: Tool[], mode: AggregationModes): Tree {
+    const attributes = filters.filter(filter => filter.enabled).map(filter => filter.name)
     return {
         name: 'Landscape',
         value: 0,
-        children: generateTreeObjectInternal(enabledFilters, tools)
+        children: buildLevel(attributes, 0, tools, mode === AggregationModes.Aggregate)
     }
 }
 
-function generateTreeObjectInternal(filters: Filter[], tools: Tool[]): Tree[] {
+function buildLevel(attributes: Array<keyof Tool>, level: number, tools: Tool[], aggregate: boolean): Tree[] {
+    if (level === attributes.length) {
+        return []
+    }
+
+    const buckets = new Map<string, Tool[]>()
+    for (const tool of tools) {
+        for (const key of bucketKeys(tool, attributes[level], aggregate)) {
+            let bucket = buckets.get(key)
+            if (!bucket) {
+                bucket = []
+                buckets.set(key, bucket)
+            }
+            bucket.push(tool)
+        }
+    }
+
     const result: Tree[] = []
-    let currentFilter: Filter
-    let remainingFilters: Filter[] = filters
-
-    // only use enabled filters
-    do {
-        if (remainingFilters.length === 0) {
-            return []
-        }
-        currentFilter = remainingFilters[0]
-        remainingFilters = remainingFilters.slice(1)
-    } while (!currentFilter.enabled)
-
-    const distinctAttributes = retrieveDistinctAttributes(currentFilter, tools)
-
-    for (const item of distinctAttributes) {
-        // if you remove that filters that are null are bypassed in the tree, so they are also displayed to the end.
-        if (item == null) continue;
-
-        const entry: Tree = {
-            name: item,
-            value: 1,
-            children: []
-        }
-
-        if (remainingFilters.length !== 0) {
-            const subdata: Tool[] = filterAttributes(currentFilter, tools, item)
-            entry.children = generateTreeObjectInternal(remainingFilters, subdata)
-        }
-
-        result.push(entry)
+    for (const [name, bucket] of buckets) {
+        result.push({ name, value: 1, children: buildLevel(attributes, level + 1, bucket, aggregate) })
     }
-
-    return result;
+    return result
 }
 
-function filterAttributes(currentFilterPointer: Filter, tools: Tool[], currentFilter: String): Tool[] {
-    const values: Tool[] = []
-
-    for (const item of tools) {
-        let attributeValue: string
-        if (Array.isArray(item[currentFilterPointer.name])){
-            attributeValue = (item[currentFilterPointer.name] as Array<string>).join("-")
-        } else {
-            attributeValue = item[currentFilterPointer.name] as string
-        }
-
-        if (attributeValue === currentFilter) {
-            values.push(item)
-        }
-    }
-
-    return values;
-}
-
-function retrieveDistinctAttributes(currentFilter: Filter, tools: Tool[]):Set<string> {
-    const distinctValues: Set<string> = new Set<string>()
-
-    for (const item of tools) {
-        const attributeName: keyof Tool = currentFilter.name
-        let attributeValue: string
-
-        if (Array.isArray(item[attributeName])){
-            attributeValue = (item[attributeName] as Array<string>).join("-")
-        } else {
-            attributeValue = item[attributeName] as string
-        }
-
-        distinctValues.add(attributeValue)
-    }
-
-    return distinctValues;
-}
-
-/*
-Normalise algorithm to get the data into the different Plots.
- */
-export function normaliseList(tools: Tool[]): Tool[] {
-    console.log("Normalising list")
-    const result: Tool[] = []
-    let finishflag: boolean = true
-
-    for (const entry of tools) {
-        let noArray: boolean = true
-        for (const key in entry) {
-            if (Array.isArray(entry[key as keyof Tool])) {
-                const itemList: string[] = entry[key as keyof Tool] as string[]
-                if (itemList.length != 1) {
-                    noArray = false
-                    for (const item of itemList) {
-                        const clone: Tool = deepClone(entry)
-
-                        // @ts-ignore
-                        // This could only be checked at runtime. TypeScript works only up to Build Time
-                        // Basically i have to pull a "trust me bro" here.
-                        // This will be fine as long as Tool only contains Strings and Arrays of Strings
-                        clone[key as keyof Tool] = [item]
-                        result.push(clone)
-                    }
-                    finishflag = false
-                }
-            }
-        }
-
-        if (noArray) {
-            result.push(deepClone(entry))
-        }
-    }
-
-    if (!finishflag) {
-        return normaliseList(result)
-    }
-
-    return result;
-}
-
-/*
-Aggregation algorithm to get the data into the different Plots.
- */
-export function aggregateList(tools: Tool[]): Tool[] {
-    console.log("Aggregating list")
-    for (const entry of tools) {
-        for (const key in entry) {
-            if (entry[key as keyof Tool] instanceof Array) {
-                const itemList: string[] = entry[key as keyof Tool] as string[]
-
-                // @ts-ignore
-                // This could only be checked at runtime. TypeScript works only up to Build Time
-                // Basically i have to pull a "trust me bro" here.
-                // This will be fine as long as Tool only contains Strings and Arrays of Strings
-                entry[key as keyof Tool] = [itemList.join('-')]
-            }
-        }
-    }
-
-    return tools;
-}
-
-/*
-A Function that can deep clone every object and return the same type in TypeScript
- */
-export function deepClone<T> (arg: T): T {
-    return JSON.parse(JSON.stringify(arg));
+function bucketKeys(tool: Tool, attribute: keyof Tool, aggregate: boolean): Iterable<string> {
+    const value: string | string[] | undefined = tool[attribute]
+    if (value == null) return []
+    if (!Array.isArray(value)) return [value]
+    if (value.length === 0) return [UNSPECIFIED]
+    // A value listed twice in the data would otherwise put the tool into its bucket twice.
+    return aggregate ? [value.join('-')] : new Set(value)
 }

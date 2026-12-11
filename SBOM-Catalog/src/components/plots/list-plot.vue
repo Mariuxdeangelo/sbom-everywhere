@@ -1,35 +1,24 @@
 <script lang="ts" setup>
-import {onMounted, Ref, ref, watch} from "vue";
-import {FilterMatchMode} from "primevue/api";
-import {Filter} from "../../types/filter";
+import {computed, ref, watch} from "vue";
+import {FilterMatchMode} from "@primevue/core/api";
+import type {Tool} from "../../types/tool";
+import { logoUrl, onLogoError } from "../../global/logos";
 import { useMainStore } from "../../stores/mainStore";
 
 const store = useMainStore();
 
-const selected = ref()
-const activeFilters: Ref<Filter[]> = ref([])
+const selected = ref<Tool | null>(null)
 const metaKey = ref(true)
 
-onMounted(() => {
-  onFilterChange(store.filters)
-})
-
 watch(selected, (newSelection) => {
-  store.activeSelection = newSelection.Name
+  // Ctrl/Cmd-clicking the selected row deselects it (null); keep the current selection then.
+  if (newSelection) {
+    store.activeSelection = newSelection.Name
+  }
 })
 
-watch (store.filters, () => {
-  onFilterChange(store.filters)
-}, { deep: true })
-
-function onFilterChange(newProps: Filter[]) {
-  activeFilters.value.length = 0
-  newProps.forEach(filter => {
-    if (filter.enabled) {
-      activeFilters.value.push(filter)
-    }
-  })
-}
+// Columns follow the enabled filters (and their drag & drop order) in the sidebar.
+const activeFilters = computed(() => store.filters.filter(filter => filter.enabled))
 
 const filters = ref({
   global: { value: null, matchMode: FilterMatchMode.CONTAINS }
@@ -42,7 +31,7 @@ const filters = ref({
       <template #header>
         <div class="flex justify-content-between align-items-center">
           <h2>List of all SBOM related Tools:</h2>
-          <PIconField icon-position="left">
+          <PIconField>
             <PInputIcon class="pi pi-search"/>
             <PInputText v-model="filters['global'].value" placeholder="Search"/>
           </PIconField>
@@ -54,12 +43,12 @@ const filters = ref({
           <div class="flex">
             <div v-if="typeof slotProps.data[col.name] === 'string'">
               <div class="flex align-items-center">
-                <img 
-                  :src="'logos/' + slotProps.data[col.name] + '.png'" 
-                  class="responsive-image p-1" 
-                  alt="" 
-                  @error="(e) => e.target.src = `logos/${slotProps.data[col.name][0].toLowerCase()}-solid.svg`"
-                /> 
+                <img
+                  :src="logoUrl(slotProps.data[col.name])"
+                  class="responsive-image p-1"
+                  alt=""
+                  @error="(e) => onLogoError(e, slotProps.data[col.name])"
+                >
                 <div class="m-2">{{ slotProps.data[col.name] }}</div>
               </div>
             </div>
